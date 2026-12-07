@@ -4,6 +4,7 @@ import { mkdtempSync, openSync, closeSync, readSync, rmSync, writeFileSync } fro
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const [runtime, expectedArch] = process.argv.slice(2);
 assert.equal(process.platform, 'win32');
@@ -35,7 +36,7 @@ const getCurrentProcessId = koffi.load('kernel32.dll').func('uint32_t __stdcall 
 assert.equal(getCurrentProcessId(), process.pid, 'Koffi calls into Win32');
 
 const searchRequire = createRequire(runtimeRequire.resolve('@deepseek-ai/dsh-tool-fs-search'));
-const { resolveRgPath } = await import(searchRequire.resolve('@deepseek-ai/dsh-util-ripgrep'));
+const { resolveRgPath } = await import(pathToFileURL(searchRequire.resolve('@deepseek-ai/dsh-util-ripgrep')));
 const rg = await resolveRgPath();
 assert.equal(machine(rg), expectedMachine, 'Harness ripgrep architecture');
 
