@@ -1,5 +1,7 @@
 # Harness for RTX Spark
 
+> 本项目仅用于我个人的 DeepSeek Harness（DSH）Windows ARM64 移植测试。
+
 Windows ARM64 便携版。Tauri 2 使用 Windows 11 的系统 WebView2，包内 ARM64 Node.js 运行 DeepSeek 官方的 `@deepseek-ai/dsh` Web 模式。
 
 ## 使用
