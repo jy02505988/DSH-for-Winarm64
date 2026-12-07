@@ -1,0 +1,81 @@
+name: Check upstream DSH npm version
+
+on:
+  schedule:
+    # 09:23 in Asia/Shanghai.
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/check-dsh-upstream.yml']
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dsh-upstream-version-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install the version comparator
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dsh-version-check" \
+            --registry https://registry.npmjs.org/ --ignore-scripts \
+            --no-package-lock --no-audit --no-fund semver@7.8.6
+      - name: Check npm tags and assign a reminder
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const { execFileSync } = require('node:child_process');
+            const semver = require(path.join(process.env.RUNNER_TEMP, 'dsh-version-check/node_modules/semver'));
+            const name = '@deepseek-ai/dsh';
+            const manifest = JSON.parse(fs.readFileSync('runtime/package.json', 'utf8'));
+            const pinned = manifest.dependencies[name];
+            if (!semver.valid(pinned)) throw new Error('Expected an exact DSH version in runtime/package.json');
+
+            const tags = JSON.parse(execFileSync('npm', [
+              'view', name, 'dist-tags', '--json', '--registry', 'https://registry.npmjs.org/',
+            ], { encoding: 'utf8', timeout: 60_000 }));
+            const versions = Object.values(tags).filter(version => semver.valid(version));
+            if (versions.length === 0) throw new Error('The npm registry returned no valid DSH release tags');
+            const latest = semver.rsort(versions)[0];
+            if (!semver.gt(latest, pinned)) {
+              core.info(`Bundled DSH ${pinned}. Highest tagged npm version ${latest}. No newer version.`);
+              return;
+            }
+
+            const title = `上游 DSH npm 新版 ${latest}`;
+            const marker = `<!-- dsh-upstream-version:${latest} -->`;
+            const previous = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'all', creator: 'github-actions[bot]', per_page: 100,
+            });
+            if (previous.some(issue => issue.body?.includes(marker))) {
+              core.info(`DSH ${latest} already has a reminder.`);
+              return;
+            }
+
+            const channels = Object.keys(tags).filter(tag => tags[tag] === latest).sort();
+            const releaseUrl = `https://www.npmjs.com/package/${name}/v/${encodeURIComponent(latest)}`;
+            const { data } = await github.rest.issues.create({
+              ...context.repo,
+              title,
+              assignees: [context.repo.owner],
+              body: [
+                marker,
+                `便携包当前固定在 **${pinned}**。npm 已发布 **${latest}**，对应发布标签为 ${channels.join('、')}。`,
+                '',
+                '当前便携包继续使用固定版本。确认升级后，再更新依赖和锁文件，运行 Windows ARM64 测试和打包。',
+                '',
+                `[查看 npm 版本](${releaseUrl}) · [上游发布记录](https://github.com/deepseek-ai/deepseek-harness/releases)`,
+              ].join('\n'),
+            });
+            core.notice(`Created DSH ${latest} reminder #${data.number}.`);
