@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-smoke:
     runs-on: windows-11-arm
@@ -38,6 +42,7 @@ jobs:
         shell: pwsh
         run: ./scripts/build-portable.ps1 -Architecture arm64
       - name: Test the extracted ZIP on Windows ARM64
+        timeout-minutes: 6
         shell: pwsh
         run: ./scripts/test-portable.ps1 -Archive dist/harness-spark-0.1.0-win-arm64.zip -Architecture arm64
       - name: Upload verified portable ZIP and SHA-256

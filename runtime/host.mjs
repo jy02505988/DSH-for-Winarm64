@@ -13,7 +13,9 @@ function requestStop() {
     shutdown = undefined;
     control.close();
     process.stdin.pause();
-    void controller.shutdown(0);
+    // The Web profile can leave handles alive after disposal. A completed
+    // disposal exits successfully, while the upstream timeout exits with 1.
+    void controller.shutdown(1).then(() => process.exit(0));
   }
 }
 
@@ -45,10 +47,13 @@ async function start() {
   }
 }
 
-control.once('line', (command) => {
-  if (command === 'start') {
+let started = false;
+control.on('line', (command) => {
+  if (command === 'start' && !started && !stopRequested) {
+    started = true;
     void start();
-  } else {
+  } else if (command === 'stop' || !started) {
+    requestStop();
     control.close();
     process.stdin.pause();
   }

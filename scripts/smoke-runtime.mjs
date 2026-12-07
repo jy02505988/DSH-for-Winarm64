@@ -61,7 +61,7 @@ try {
       env: process.env,
       cols: 80,
       rows: 24,
-      useConpty: true,
+      useConptyDll: true,
     });
     let output = '';
     let sentExit = false;
@@ -87,3 +87,8 @@ try {
 } finally {
   rmSync(workspace, { force: true, recursive: true });
 }
+
+// The native terminal's shell has exited. A node-pty worker may still hold this
+// standalone probe open, so flush the result before ending the probe process.
+await new Promise((resolve) => process.stdout.write('', resolve));
+process.exit(0);

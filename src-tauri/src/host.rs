@@ -87,8 +87,10 @@ pub fn supervise(
 }
 
 fn stop(mut child: Child, job: Job) -> io::Result<()> {
-    // EOF requests bounded upstream disposal, including session and plugin cleanup.
-    drop(child.stdin.take());
+    if let Some(mut control) = child.stdin.take() {
+        // EOF is a fallback when the launcher dies or the command cannot be sent.
+        let _ = control.write_all(b"stop\n");
+    }
     let started = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {
