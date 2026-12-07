@@ -1,0 +1,49 @@
+name: Windows ARM64 portable
+
+on:
+  push:
+    paths:
+      - '.github/workflows/windows-arm64.yml'
+      - 'runtime/**'
+      - 'scripts/**'
+      - 'src-tauri/**'
+      - 'ui/**'
+      - 'rust-toolchain.toml'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-smoke:
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.22.3'
+          architecture: arm64
+          cache: npm
+          cache-dependency-path: runtime/package-lock.json
+      - name: Prepare ARM64 Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.99.1-aarch64-pc-windows-msvc --profile minimal --no-self-update
+          rustup override set 1.99.1-aarch64-pc-windows-msvc
+          rustc -Vv
+          node -p "process.platform + '/' + process.arch"
+      - name: Build Tauri and pack the official Harness npm runtime
+        shell: pwsh
+        run: ./scripts/build-portable.ps1 -Architecture arm64
+      - name: Test the extracted ZIP on Windows ARM64
+        shell: pwsh
+        run: ./scripts/test-portable.ps1 -Archive dist/harness-spark-0.1.0-win-arm64.zip -Architecture arm64
+      - name: Upload verified portable ZIP and SHA-256
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-spark-0.1.0-win-arm64
+          path: dist/harness-spark-0.1.0-win-arm64.zip*
+          if-no-files-found: error
+          compression-level: 0

@@ -1,0 +1,14 @@
+{
+  "name": "harness-spark-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "24.22.3"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-app-boot": "0.2.3-alpha.4",
+    "pnpm": "11.28.5"
+  }
+}
+
