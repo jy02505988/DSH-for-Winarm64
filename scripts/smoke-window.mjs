@@ -8,14 +8,17 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const [executable] = process.argv.slice(2);
 const work = mkdtempSync(join(tmpdir(), 'harness-spark-window-'));
-const port = await freePort();
+const policyPort = Number(process.env.HARNESS_SPARK_CDP_PORT);
+const port = policyPort || await freePort();
+const env = { ...process.env, HARNESS_SPARK_DATA_DIR: work };
+if (policyPort) {
+  delete env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS;
+} else {
+  env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1`;
+}
 const child = spawn(executable, [], {
   cwd: dirname(executable),
-  env: {
-    ...process.env,
-    HARNESS_SPARK_DATA_DIR: work,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
-  },
+  env,
   stdio: 'ignore',
 });
 let exited;
@@ -62,12 +65,16 @@ async function evaluate(wsUrl, expression) {
 
 async function waitForPage() {
   const deadline = Date.now() + 150_000;
+  let sawCdp = false;
+  let sawHarness = false;
   while (!exited && Date.now() < deadline) {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) });
       const targets = await response.json();
+      sawCdp = true;
       const target = targets.find(({ type, url }) => type === 'page' && url.startsWith('http://127.0.0.1:'));
       if (target) {
+        sawHarness = true;
         const ready = await evaluate(target.webSocketDebuggerUrl, `(async () => {
           const root = document.getElementById('root');
           if (document.readyState !== 'complete' || !root?.childElementCount) return false;
@@ -84,7 +91,7 @@ async function waitForPage() {
   }
   let hostError = '';
   try { hostError = readFileSync(join(work, 'host-error.txt'), 'utf8'); } catch {}
-  throw new Error(`Harness did not reach the signed-in WebView2 page. ${hostError}`);
+  throw new Error(`Harness did not reach the signed-in WebView2 page. CDP available: ${sawCdp}; Harness target: ${sawHarness}. ${hostError}`);
 }
 
 try {

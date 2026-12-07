@@ -44,7 +44,24 @@ jobs:
       - name: Test the extracted ZIP on Windows ARM64
         timeout-minutes: 6
         shell: pwsh
-        run: ./scripts/test-portable.ps1 -Archive dist/harness-spark-0.1.0-win-arm64.zip -Architecture arm64
+        env:
+          HARNESS_SPARK_CDP_PORT: '19126'
+        run: |
+          # WebView2 150+ ignores the environment override for elevated hosts
+          # such as GitHub's runner. Use a per-executable policy on this test VM.
+          # https://github.com/tauri-apps/wry/issues/1782
+          $cdpPolicy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          $exeName = 'Harness for RTX Spark.exe'
+          if (-not (Test-Path -LiteralPath $cdpPolicy)) {
+            New-Item -Path $cdpPolicy -Force | Out-Null
+          }
+          New-ItemProperty -Path $cdpPolicy -Name $exeName -PropertyType String -Force `
+            -Value "--remote-debugging-port=$env:HARNESS_SPARK_CDP_PORT --remote-debugging-address=127.0.0.1" | Out-Null
+          try {
+            ./scripts/test-portable.ps1 -Archive dist/harness-spark-0.1.0-win-arm64.zip -Architecture arm64
+          } finally {
+            Remove-ItemProperty -Path $cdpPolicy -Name $exeName
+          }
       - name: Upload verified portable ZIP and SHA-256
         uses: actions/upload-artifact@v4
         with:
