@@ -101,14 +101,15 @@ try {
   await assert.rejects(fetch(origin, { signal: AbortSignal.timeout(2500) }), 'Owned Host listener stopped');
 
   const leftovers = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-    'Get-CimInstance Win32_Process -Filter "Name = \'node.exe\'" | ForEach-Object ExecutablePath'], {
+    `Get-CimInstance Win32_Process -Filter "Name = 'node.exe' AND ProcessId <> ${process.pid}" | ForEach-Object ExecutablePath`], {
     timeout: 15_000,
     encoding: 'utf8',
   });
   assert.ifError(leftovers.error);
   assert.equal(leftovers.status, 0);
   const ownedNode = join(dirname(executable), 'runtime', 'node.exe').toLowerCase();
-  assert(!leftovers.stdout.toLowerCase().split(/\r?\n/).map((path) => path.trim()).includes(ownedNode));
+  assert(!leftovers.stdout.toLowerCase().split(/\r?\n/).map((path) => path.trim()).includes(ownedNode),
+    'No Node process owned by the packaged application is left running');
   console.log('PASS normal window close stops the Host, releases the port and leaves no packaged Node process');
 } finally {
   if (!exited) {
