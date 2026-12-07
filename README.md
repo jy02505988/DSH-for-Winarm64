@@ -12,6 +12,12 @@ Windows ARM64 便携版。Tauri 2 使用 Windows 11 的系统 WebView2，包内 
 
 配置和会话默认位于 `%LOCALAPPDATA%\io.harnessspark.portable\profile`。WebView2 数据位于同一应用数据目录的 `webview`。可以用绝对路径环境变量 `HARNESS_SPARK_DATA_DIR` 隔离测试数据。首版加载官方 Web profile。Windows Computer Use helper 和 Electron 的原生桌面集成需要另行适配。
 
+## 上游版本提醒与升级
+
+1. **检查上游版本。** GitHub Actions 每天北京时间 09:23 检查官方 `@deepseek-ai/dsh` 的 npm 发布标签。发现比当前锁定版本更新的版本后，会创建 Issue 并分配给仓库维护者，同一版本只提醒一次。 [版本检查工作流](https://github.com/jy02505988/DSH-for-Winarm64/actions/workflows/check-dsh-upstream.yml)
+2. **等待确认。** 收到提醒后，便携包继续使用现有锁定版本。仓库维护者确认升级后，再更新 npm 依赖和锁文件。
+3. **验证和打包。** 更新依赖后运行 Windows ARM64 工作流，重新验证启动、终端、文件搜索和退出。全部通过后上传新的便携 ZIP 和 SHA-256 校验文件。 [ARM64 构建工作流](https://github.com/jy02505988/DSH-for-Winarm64/actions/workflows/windows-arm64.yml)
+
 ## 构建与验证
 
 在 Windows ARM64 上使用 Node.js 24.22.3 ARM64、npm、Rust 1.99.1 MSVC、ARM64 MSVC Build Tools 和 Windows SDK。在项目目录用 PowerShell 7 执行：
